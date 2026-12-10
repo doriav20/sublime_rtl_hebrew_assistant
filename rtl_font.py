@@ -5,6 +5,11 @@ it. The font is set on the one view, never in the user's preferences, and is
 taken off again when the view no longer has Hebrew in it or the setting is
 turned off -- so every other file keeps the font the user picked.
 
+On Windows the same view is also drawn with GDI rather than DirectWrite.
+DirectWrite draws each run of Hebrew letters one cell to the right of the
+cells Sublime places them in, so the caret and the selection come out one
+letter off from the text they belong to; GDI draws them in their cells.
+
 Like rtl_align, this imports nothing from the package's other plugin
 modules, which Sublime would then load twice.
 """
@@ -24,6 +29,10 @@ SETTINGS_FILE = "RTLAssistant.sublime-settings"
 
 # on a view whose font this module set, the font it set
 APPLIED = "rtl_hebrew_font_applied"
+
+GDI_SETTING = "rtl_hebrew_gdi"
+# on a view whose font_options this module set
+GDI_APPLIED = "rtl_hebrew_gdi_applied"
 
 CHECK_DELAY_MS = 500
 SCAN_LIMIT = 65536
@@ -107,10 +116,33 @@ def is_installed(family):
 # --------------------------------------------------------------------------
 
 def restore(view):
-    """Take off a font this module set, and only such a font."""
+    """Take off what this module set, and only that."""
     if view.settings().get(APPLIED) is not None:
         view.settings().erase("font_face")
         view.settings().erase(APPLIED)
+    restore_gdi(view)
+
+
+def restore_gdi(view):
+    if view.settings().get(GDI_APPLIED):
+        view.settings().erase("font_options")
+        view.settings().erase(GDI_APPLIED)
+
+
+def wants_gdi(view):
+    return sublime.platform() == "windows" and bool(
+        setting(view, GDI_SETTING, True))
+
+
+def apply_gdi(view):
+    """Add "gdi" to the view's font options, keeping the user's others."""
+    if view.settings().get(GDI_APPLIED):
+        return
+    options = view.settings().get("font_options") or []
+    if "gdi" in options:
+        return                          # the user draws with GDI already
+    view.settings().set("font_options", list(options) + ["gdi"])
+    view.settings().set(GDI_APPLIED, True)
 
 
 def target_font(view):
@@ -131,9 +163,16 @@ def check(view):
     if not view.is_valid() or view.settings().get("is_widget"):
         return
     head = view.substr(sublime.Region(0, min(view.size(), SCAN_LIMIT)))
-    font = target_font(view) if has_hebrew(head) else None
+    hebrew = has_hebrew(head)
+    if hebrew and wants_gdi(view):
+        apply_gdi(view)
+    else:
+        restore_gdi(view)
+    font = target_font(view) if hebrew else None
     if font is None:
-        restore(view)
+        if view.settings().get(APPLIED) is not None:
+            view.settings().erase("font_face")
+            view.settings().erase(APPLIED)
         return
     if view.settings().get(APPLIED) == font:
         return

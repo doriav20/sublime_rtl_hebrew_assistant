@@ -36,5 +36,14 @@
 	//
 	// Only views with Hebrew in them are changed, and only while it is there;
 	// your preferences and every other file keep the font you chose.
-	"rtl_hebrew_font": "auto"
+	"rtl_hebrew_font": "auto",
+
+	// Windows only: draw a file with Hebrew in it with GDI.
+	//
+	// Sublime's usual renderer, DirectWrite, draws each run of Hebrew letters
+	// one cell to the right of where the editor thinks it is, so the caret and
+	// the selection land a letter away from the text. GDI draws the letters in
+	// place. Like the font, it is set on those views alone ("gdi" is added to
+	// their font_options); set false to leave the renderer alone.
+	"rtl_hebrew_gdi": true
 }

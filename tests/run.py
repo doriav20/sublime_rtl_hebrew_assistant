@@ -907,6 +907,45 @@ font.check(view)
 check("turning the setting off takes the font off",
       "font_face" in view._settings, False)
 
+section("Hebrew is drawn with GDI on Windows")
+view = font_view("שלום")
+font.check(view)
+check("a Hebrew view is drawn with GDI",
+      view._settings.get("font_options"), ["gdi"])
+
+view = font_view("שלום", font_options=["no_round"])
+font.check(view)
+check("the user's other font options are kept",
+      view._settings.get("font_options"), ["no_round", "gdi"])
+
+check("a file with no Hebrew is not",
+      "font_options" in font_view("hello")._settings, False)
+
+view = font_view("שלום")
+font.check(view)
+view.text = "hello"
+font.check(view)
+check("GDI comes off when the Hebrew does",
+      "font_options" in view._settings, False)
+
+own = font_view("שלום", font_options=["gdi"])
+font.check(own)
+own.text = "hello"
+font.check(own)
+check("the user's own GDI is never taken off",
+      own._settings.get("font_options"), ["gdi"])
+
+view = font_view("שלום", rtl_hebrew_gdi=False)
+font.check(view)
+check("false leaves the renderer alone",
+      "font_options" in view._settings, False)
+
+_sublime.platform = lambda: "osx"
+view = font_view("שלום")
+font.check(view)
+check("only on Windows", "font_options" in view._settings, False)
+_sublime.platform = lambda: "windows"
+
 _sublime.load_settings = lambda name: {}
 font._families[:] = []
 

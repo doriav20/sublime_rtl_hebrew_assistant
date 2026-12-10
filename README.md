@@ -81,7 +81,11 @@ Preferences → Package Settings → RTLAssistant → Settings.
     "rtl_align_right": false,
 
     // font for a file with Hebrew in it: "auto", a font name, or false
-    "rtl_hebrew_font": "auto"
+    "rtl_hebrew_font": "auto",
+
+    // Windows: draw a file with Hebrew in it with GDI, so the caret and the
+    // selection line up with the letters
+    "rtl_hebrew_gdi": true
 }
 ```
 
@@ -158,6 +162,14 @@ Only that file's view changes, and only while it has Hebrew in it. Your
 preferences, and every other file, keep the font you chose; if that font
 already has Hebrew letters, nothing changes at all. To pick the font yourself,
 or to turn this off, see `rtl_hebrew_font` under *Settings*.
+
+**On Windows the letters are drawn where the caret expects them.** Sublime's
+usual renderer, DirectWrite, draws each run of Hebrew letters one cell to the
+right of where the editor places it: the caret and the selection end up a
+letter away from the text, and a space before a number seems to vanish. A file
+with Hebrew in it is drawn with GDI instead, which puts every letter in its
+cell. Like the font, this is set on that view alone; set `rtl_hebrew_gdi` to
+`false` to leave the renderer alone.
 
 **Select All leaves the caret where the text ends.** In the RTL view a line of
 Hebrew ends at its left, so that is where `Ctrl+A` puts the caret, not at the
@@ -243,7 +255,8 @@ aligned, so a long file costs no more than a short one.
 The Hebrew font is set in `rtl_font.py`, as a `font_face` on the one view and
 never in your preferences. Sublime cannot say which letters a font has, so
 `lib/hebrew_font.py` keeps a short list of monospace fonts known to have Hebrew
-letters, and picks the first of them that is installed.
+letters, and picks the first of them that is installed. On Windows the same
+module adds `"gdi"` to that view's `font_options`, next to any you already have.
 
 ## Tests
 
