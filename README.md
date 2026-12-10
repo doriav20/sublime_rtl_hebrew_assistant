@@ -65,6 +65,14 @@ positions, so a word runs in the direction it reads.
 Command Palette → **RTL: Toggle Align Right** lines right-to-left text up
 against the right edge of the window, in either mode. See *Align Right* below.
 
+**Ctrl+Right Shift** and **Ctrl+Left Shift** set the direction the way they
+do in Windows edit boxes. Ctrl+Right Shift makes the file read right to left:
+the RTL view, aligned right. Ctrl+Left Shift puts it back to left to right.
+A chord counts when you let go of it, and only if you pressed no other key
+with it, so Ctrl+Shift+P and the like work as before. The keys work on
+Windows; anywhere, the Command Palette has **RTL: Right to Left** and
+**RTL: Left to Right**.
+
 ## Settings
 
 Preferences → Package Settings → RTLAssistant → Settings.
@@ -85,7 +93,11 @@ Preferences → Package Settings → RTLAssistant → Settings.
 
     // Windows: draw a file with Hebrew in it with GDI, so the caret and the
     // selection line up with the letters
-    "rtl_hebrew_gdi": true
+    "rtl_hebrew_gdi": true,
+
+    // Windows: Ctrl+Right Shift for right to left, Ctrl+Left Shift for left
+    // to right
+    "rtl_direction_keys": true
 }
 ```
 
@@ -257,6 +269,12 @@ never in your preferences. Sublime cannot say which letters a font has, so
 `lib/hebrew_font.py` keeps a short list of monospace fonts known to have Hebrew
 letters, and picks the first of them that is installed. On Windows the same
 module adds `"gdi"` to that view's `font_options`, next to any you already have.
+
+Ctrl+Right Shift and Ctrl+Left Shift are in `rtl_direction.py`. Sublime's key
+bindings cannot tell the two Shift keys apart or bind modifiers on their own,
+so on Windows a background thread reads the key states every 25 ms and acts
+only while a Sublime window is in front; `lib/direction_keys.py` decides when
+a chord was pressed and let go with nothing else.
 
 ## Tests
 

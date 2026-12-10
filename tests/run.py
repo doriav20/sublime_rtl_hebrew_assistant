@@ -87,6 +87,8 @@ align = importlib.import_module(PKG_NAME + ".rtl_align")
 font = importlib.import_module(PKG_NAME + ".rtl_font")
 hfont = importlib.import_module(PKG_NAME + ".lib.hebrew_font")
 split = importlib.import_module(PKG_NAME + ".rtl_split")
+dkeys = importlib.import_module(PKG_NAME + ".lib.direction_keys")
+direction = importlib.import_module(PKG_NAME + ".rtl_direction")
 
 
 # --------------------------------------------------------------------------
@@ -1003,6 +1005,97 @@ check("but not in the source, which holds the real text",
 split.RtlSplitSelectAllCommand(mirror).run(None)
 check("the mirror selects everything, caret at the left",
       [(r.a, r.b) for r in mirror.sel()], [(9, 0)])
+
+# --------------------------------------------------------------------------
+# 9. Ctrl+Right Shift / Ctrl+Left Shift
+# --------------------------------------------------------------------------
+
+section("direction chords")
+
+
+def chord(*samples):
+    """Feed key samples ("ctrl rshift", "", ...); list what fired."""
+    watcher = dkeys.ChordWatcher()
+    return [f for f in (watcher.step(set(sample.split())) for sample in samples)
+            if f]
+
+
+check("Ctrl+Right Shift: right to left, when let go",
+      chord("ctrl", "ctrl rshift", "ctrl rshift", "ctrl", ""), ["rtl"])
+check("Ctrl+Left Shift: left to right",
+      chord("ctrl", "ctrl lshift", "lshift", ""), ["ltr"])
+check("Shift first, then Ctrl, counts too",
+      chord("rshift", "ctrl rshift", ""), ["rtl"])
+check("nothing fires while the chord is held",
+      chord("ctrl", "ctrl rshift", "ctrl rshift"), [])
+check("Ctrl+Shift+Z is not a chord",
+      chord("ctrl", "ctrl lshift", "ctrl lshift other", "ctrl lshift", ""), [])
+check("nor is Ctrl+Shift with Alt",
+      chord("ctrl", "ctrl rshift alt", "ctrl rshift", ""), [])
+check("both Shift keys at once is not a chord",
+      chord("ctrl", "ctrl lshift rshift", "ctrl", ""), [])
+check("Shift alone does nothing",
+      chord("rshift", "", "lshift", ""), [])
+check("one chord after another",
+      chord("ctrl", "ctrl rshift", "ctrl", "ctrl lshift", "ctrl", ""),
+      ["rtl", "ltr"])
+check("a spoiled chord does not spoil the next",
+      chord("ctrl lshift other", "", "ctrl rshift", ""), ["rtl"])
+
+section("the direction command")
+inplace._states.clear()
+_sublime.load_settings = lambda name: {}
+
+
+def command_view(text):
+    view = FakeView(text)
+    view.asked = []
+    internal = view.run_command
+
+    def run_command(name, args=None):
+        if name == "rtl_toggle":
+            view.asked.append(name)
+            inplace.RtlToggleCommand(view).run(None)
+        elif name == "rtl_align_right_toggle":
+            view.asked.append(name)
+            view._settings["rtl_align_right"] = not direction.aligned(view)
+        else:
+            internal(name, args)        # the RTL view's own edits
+    view.run_command = run_command
+    return view
+
+
+view = command_view("שלום עולם")
+direction.set_direction(view, "rtl")
+check("right to left turns the view on and aligns it",
+      (bool(view._settings.get("rtl_inplace")),
+       view._settings.get("rtl_align_right")), (True, True))
+check("the buffer shows the text in screen order",
+      view.text, "םלוע םולש")
+direction.set_direction(view, "rtl")
+check("pressing it again changes nothing",
+      view.asked, ["rtl_toggle", "rtl_align_right_toggle"])
+direction.set_direction(view, "ltr")
+check("left to right puts the file back",
+      (bool(view._settings.get("rtl_inplace")),
+       view._settings.get("rtl_align_right"), view.text),
+      (False, False, "שלום עולם"))
+direction.set_direction(view, "ltr")
+check("and pressing that again changes nothing", len(view.asked), 4)
+
+_sublime.load_settings = lambda name: {"rtl_align_right": True}
+view = command_view("שלום")
+direction.set_direction(view, "rtl")
+check("Align Right already on in the settings is left on",
+      direction.aligned(view), True)
+_sublime.load_settings = lambda name: {}
+
+mirror = command_view("םולש")
+mirror._settings["rtl_source_id"] = 99
+direction.set_direction(mirror, "rtl")
+check("in a split pane it only aligns, the pane is already RTL",
+      mirror.asked, ["rtl_align_right_toggle"])
+inplace._states.clear()
 
 print("\n%d checks, %d failed" % (_count[0], len(_failures)))
 for label, got, want in _failures:

@@ -45,5 +45,11 @@
 	// the selection land a letter away from the text. GDI draws the letters in
 	// place. Like the font, it is set on those views alone ("gdi" is added to
 	// their font_options); set false to leave the renderer alone.
-	"rtl_hebrew_gdi": true
+	"rtl_hebrew_gdi": true,
+
+	// Windows only: Ctrl+Right Shift makes the file read right to left (the
+	// RTL view, aligned right) and Ctrl+Left Shift puts it back, as in Windows
+	// edit boxes. A chord counts when it is let go, and only if no other key
+	// was pressed with it. Set false to have the two chords do nothing.
+	"rtl_direction_keys": true
 }

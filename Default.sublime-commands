@@ -3,6 +3,8 @@
 	{ "caption": "RTL: Open View in a Split Pane", "command": "rtl_split_open" },
 	{ "caption": "RTL: Close Split Pane View", "command": "rtl_split_close" },
 	{ "caption": "RTL: Toggle Align Right", "command": "rtl_align_right_toggle" },
+	{ "caption": "RTL: Right to Left (Ctrl+Right Shift)", "command": "rtl_direction", "args": { "direction": "rtl" } },
+	{ "caption": "RTL: Left to Right (Ctrl+Left Shift)", "command": "rtl_direction", "args": { "direction": "ltr" } },
 	{
 		"caption": "Preferences: RTLAssistant Settings",
 		"command": "edit_settings",
