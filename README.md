@@ -16,23 +16,31 @@ without this    ﺱ ﻝ ﺍ ﻡ   ﺩ ﻥ ﯼ ﺍ      disconnected, reversed
 with this       ﺳﻼﻡ ﺩﻧﯿﺎ                joined, right to left
 ```
 
-## Install
+This is a fork of [RTL Assistant](https://github.com/jd1378/sublime_rtl_assistant)
+that adds fuller Hebrew support — niqqud, cantillation, currency signs and
+direction controls (see *Hebrew*) — and **Align Right**, which lines
+right-to-left text up against the right edge of the window.
 
-Package Control → *Install Package* → **RTLAssistant**.
+## Install
 
 Requires Sublime Text 4.
 
-Or clone into your `Packages` directory, which you can locate with
+Clone into your `Packages` directory, which you can locate with
 *Preferences → Browse Packages*:
 
 ```sh
-git clone https://github.com/jd1378/sublime_rtl_assistant RTLAssistant
+git clone https://github.com/doriav20/sublime_rtl_hebrew_assistant RTLAssistant
 ```
 
 Use that folder name. The plugin code itself does not care — its imports are
 relative — but the *Preferences → Package Settings* entry resolves a path
 under `Packages/RTLAssistant`, so a different name leaves that menu item
-pointing nowhere. Package Control installs it under the right name for you.
+pointing nowhere.
+
+Package Control's **RTLAssistant** is the original package, without this
+fork's changes. If you already have it installed, the clone above takes its
+place: Sublime prefers a folder in `Packages` over an installed package of the
+same name.
 
 ## Use
 
@@ -53,6 +61,9 @@ undo — see *Trade-offs* below.
 Editing works as you would expect. Typing, Backspace, Delete, Ctrl+Backspace,
 arrow keys and Ctrl+Arrow all operate on the text rather than on screen
 positions, so a word runs in the direction it reads.
+
+Command Palette → **RTL: Toggle Align Right** lines right-to-left text up
+against the right edge of the window, in either mode. See *Align Right* below.
 
 ## Settings
 
@@ -121,7 +132,7 @@ engine, which is out of scope here.
 Hebrew needs no shaping, only reordering, and gets these details right:
 
 - **Niqqud and cantillation** stay on the letter they belong to, and the caret
-  steps over a letter together with its marks (`שָׁלוֹם` is five stops, not ten).
+  steps over a letter together with its marks (`שָׁלוֹם` is five stops, not eight).
 - **Maqaf, geresh and gershayim** keep words together: `תל־אביב`, `צה"ל`.
 - **Currency** such as `₪` and `€` stays with its amount, on either side of it.
 - **Numbers, dates and English** inside a Hebrew line keep their own order.
