@@ -200,6 +200,46 @@ check("Uyghur", shaper.to_visual("ئۇيغۇر"), "ﺭﯘﻐﻳﯘﺋ")
 check("no RTL detected in code", shaper.has_rtl("def f(): pass"), False)
 check("RTL detected in a comment", shaper.has_rtl("# مقدار"), True)
 
+section("Hebrew")
+check("niqqud stays on its own letter",
+      cps(shaper.to_visual("שָׁלוֹם")),
+      "05DD 05D5 05B9 05DC 05E9 05B8 05C1")
+verse = shaper.to_visual("בְּרֵאשִׁ֖ית בָּרָ֣א")
+check("cantillation is a mark too: no mark starts a word",
+      [i for i, c in enumerate(verse)
+       if shaper._is_mark(c) and (i == 0 or verse[i - 1] == " ")], [])
+check("a letter is followed by its marks after reordering",
+      [shaper._is_mark(c) for c in shaper.to_visual("בְּ")],
+      [False, True, True])
+check("maqaf joins two words",
+      shaper.to_visual("תל־אביב"), "ביבא־לת")
+check("gershayim inside an acronym",
+      shaper.to_visual('צה"ל'), 'ל"הצ')
+check("shekel sign before the amount",
+      shaper.to_visual("מחיר ₪45"), "₪45 ריחמ")
+check("shekel sign after the amount",
+      shaper.to_visual("מחיר 45₪ לזוג"), "גוזל 45₪ ריחמ")
+check("English inside Hebrew keeps its order",
+      shaper.to_visual("קובץ README.md חדש"), "שדח README.md ץבוק")
+check("a date keeps its order",
+      shaper.to_visual("תאריך 10/12/2026"), "10/12/2026 ךיראת")
+check("punctuation ends the sentence on the left",
+      shaper.to_visual("שלום, עולם!"), "!םלוע ,םולש")
+check("a direction control does not split the text",
+      shaper.to_visual("‫שלום‬ עולם")[:5], "םלוע ")
+check("Hebrew detected", shaper.has_rtl("# הערה"), True)
+check("a Hebrew line is right-to-left", shaper.base_level("שלום world"), 1)
+
+niqqud_line = "שָׁלוֹם עוֹלָם"
+walk_stops = [0]
+for _ in range(8):
+    walk_stops.append(shaper.step_caret(niqqud_line, walk_stops[-1], True))
+check("the caret never stops between a letter and its niqqud",
+      [p for p in walk_stops
+       if 0 < p < len(niqqud_line) and shaper._is_mark(niqqud_line[p])], [])
+check("and still visits every letter", walk_stops,
+      [0, 3, 4, 6, 7, 8, 9, 11, 13])
+
 # --------------------------------------------------------------------------
 # 3. carets
 # --------------------------------------------------------------------------

@@ -93,6 +93,28 @@ to map them to. Text using them still reads in the right order; only the joined
 shapes are unavailable. Supporting those properly needs a real OpenType shaping
 engine, which is out of scope here.
 
+### Hebrew
+
+Hebrew needs no shaping, only reordering, and gets these details right:
+
+- **Niqqud and cantillation** stay on the letter they belong to, and the caret
+  steps over a letter together with its marks (`שָׁלוֹם` is five stops, not ten).
+- **Maqaf, geresh and gershayim** keep words together: `תל־אביב`, `צה"ל`.
+- **Currency** such as `₪` and `€` stays with its amount, on either side of it.
+- **Numbers, dates and English** inside a Hebrew line keep their own order.
+- **Invisible direction controls** (RLE, PDF, RLI, PDI and the rest) do not
+  push the text around them.
+
+Sublime draws every character in a fixed-width cell, so use a monospace font
+that has Hebrew letters of its own. One without them — Consolas, the Windows
+default, for instance — makes the editor borrow each Hebrew letter from another
+font, and the letters then overlap or leave gaps. On Windows, `Courier New` and
+`Miriam Fixed` both have them; `DejaVu Sans Mono` does on any platform:
+
+```json
+{ "font_face": "Courier New" }
+```
+
 ## Trade-offs
 
 Worth knowing before you pick a mode.

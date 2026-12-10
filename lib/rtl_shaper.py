@@ -132,6 +132,11 @@ _LAM_ALEF = {
 
 # combining marks: they hang off the previous letter and never break a join
 _MARK_RANGES = (
+    # Hebrew cantillation and points (niqqud). Maqaf 05BE, paseq 05C0, sof
+    # pasuq 05C3 and nun hafukha 05C6 sit between them but are letters-like
+    # punctuation with a width of their own, so they are left out.
+    (0x0591, 0x05BD), (0x05BF, 0x05BF), (0x05C1, 0x05C2),
+    (0x05C4, 0x05C5), (0x05C7, 0x05C7), (0xFB1E, 0xFB1E),
     (0x0610, 0x061A), (0x064B, 0x065F), (0x0670, 0x0670),
     (0x06D6, 0x06DC), (0x06DF, 0x06E4), (0x06E7, 0x06E8),
     (0x06EA, 0x06ED), (0x08D3, 0x08E1), (0x08E3, 0x08FF),
@@ -291,7 +296,15 @@ _EXPLICIT_CLASS = {
     0x066B: _AN, 0x066C: _AN, 0x06DD: _AN,
     0x061C: _BN, 0x200C: _BN, 0x200D: _BN, 0xFEFF: _BN,
     0x200E: _L, 0x200F: _R,
+    0xFB29: _ES,                        # Hebrew alternative plus sign
 }
+
+# Explicit embeddings, overrides and isolates (LRE RLE PDF LRO RLO, LRI RLI
+# FSI PDI). This reorderer has a single embedding level, so it cannot honour
+# them; treating them as boundary-neutral at least keeps an invisible control
+# from acting as a visible character and dragging text around it.
+for _cp in list(range(0x202A, 0x202F)) + list(range(0x2066, 0x206A)):
+    _EXPLICIT_CLASS[_cp] = _BN
 
 
 def _bidi_class(ch):
@@ -324,7 +337,7 @@ def _classify(ch):
         return _WS
     if cp in (0x2B, 0x2D, 0x2212):
         return _ES
-    if ch in '#$%¢£¤¥°‰':
+    if ch in '#$%¢£¤¥°‰' or 0x20A0 <= cp <= 0x20CF:    # incl. ₪ and €
         return _ET
     if ch in ',.:/ ':
         return _CS
@@ -765,12 +778,18 @@ def step_caret(line, logical_pos, forward, direction='auto'):
     A ligature such as لا is a single glyph standing for two characters, so the
     offset between them has nowhere to be drawn: stepping onto it would look
     like the key did nothing. Skip on to an offset that does move.
+
+    Combining marks are the same case from the other side: a Hebrew letter
+    with its niqqud, or an Arabic one with its harakat, is drawn as one glyph
+    cluster, so an offset between the letter and its marks is skipped too.
     """
     here = visual_caret(line, logical_pos, direction)
     pos = logical_pos
     step = 1 if forward else -1
     while 0 <= pos + step <= len(line):
         pos += step
+        if pos < len(line) and pos > 0 and _is_mark(line[pos]):
+            continue                    # inside a letter's cluster of marks
         if visual_caret(line, pos, direction) != here:
             break
     return pos
