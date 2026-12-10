@@ -44,20 +44,9 @@ class Phantom(object):
         self.layout = layout
 
 
-class PhantomSet(object):
-    def __init__(self, view, key):
-        self.view = view
-        self.key = key
-        view.phantoms = []
-
-    def update(self, phantoms):
-        self.view.phantoms = list(phantoms)
-
-
 _sublime = types.ModuleType("sublime")
 _sublime.Region = Region
 _sublime.Phantom = Phantom
-_sublime.PhantomSet = PhantomSet
 _sublime.LAYOUT_INLINE = 1
 _views_by_id = {}
 _sublime.View = lambda view_id: _views_by_id[view_id]
@@ -686,11 +675,20 @@ class LayoutView(FakeView):
     def visible_region(self):
         return Region(0, self.size())
 
+    def add_phantom(self, key, region, content, layout):
+        self.phantoms.append(Phantom(region, content, layout))
+
+    def erase_phantoms(self, key):
+        self.phantoms = []
+
     def lines(self, region):
+        # as Sublime does: no row for the empty line after a final newline
         rows, start = [], 0
         for line in self.text.split("\n"):
             rows.append(Region(start, start + len(line)))
             start += len(line) + 1
+        if len(rows) > 1 and rows[-1].empty() and self.text.endswith("\n"):
+            rows.pop()
         return rows
 
     def rowcol(self, point):
@@ -731,6 +729,10 @@ check("every padded line ends at the same point",
       sorted(set(LayoutView.ORIGIN + pad + 10 + len(view.text.split("\n")[row]) * 10
                  for row, pad in pads(view))),
       [LayoutView.ORIGIN + 400 - 20])
+
+check("a file ending in a newline is aligned too",
+      pads(rendered_view("שלום עולם\n", rtl_align_right=True)),
+      [(0, 400 - 20 - 90 - 10)])
 
 check("off unless asked for", pads(rendered_view(doc)), [])
 

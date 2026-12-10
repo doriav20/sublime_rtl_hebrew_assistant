@@ -51,7 +51,7 @@ POLL_MS = 400
 # short one. Scrolling further brings the rest into line on the next check.
 FULL_ALIGN_LINES = 2000
 
-_phantoms = {}      # view id -> sublime.PhantomSet
+_drawn = {}         # view id -> view, for every view that has phantoms
 _last = {}          # view id -> the inputs the phantoms were last built from
 _alive = [False]    # cleared on unload, which stops the polling
 
@@ -85,6 +85,21 @@ def logical_text(view):
         if source.is_valid():
             return source.substr(sublime.Region(0, source.size()))
     return None
+
+
+def _rows(view):
+    """One region per line of the buffer, counted the way str.split counts.
+
+    view.lines() leaves out the empty line after a final newline, so it would
+    disagree with the real text about how many lines there are in almost
+    every file, and nothing would ever be aligned.
+    """
+    rows = []
+    start = 0
+    for line in view.substr(sublime.Region(0, view.size())).split('\n'):
+        rows.append(sublime.Region(start, start + len(line)))
+        start += len(line) + 1
+    return rows
 
 
 def _rows_to_align(view, rows):
@@ -127,7 +142,7 @@ def padding(view):
     if text is None:
         return []
     logical = text.split('\n')
-    rows = view.lines(sublime.Region(0, view.size()))
+    rows = _rows(view)
     if len(rows) != len(logical):
         return []                       # mid-render; the next check catches up
 
@@ -157,9 +172,8 @@ def _html(pad):
 
 
 def clear(view):
-    phantoms = _phantoms.pop(view.id(), None)
-    if phantoms is not None:
-        phantoms.update([])
+    if _drawn.pop(view.id(), None) is not None:
+        view.erase_phantoms(PHANTOM_KEY)
     _last.pop(view.id(), None)
 
 
@@ -167,10 +181,10 @@ def refresh(view, force=False):
     if not view.is_valid():
         return
     if not (is_enabled(view) and is_rendered(view)):
-        if view.id() in _phantoms:
+        if view.id() in _drawn:
             clear(view)
         return
-    rows = view.lines(sublime.Region(0, view.size()))
+    rows = _rows(view)
     key = (view.change_count(), view.viewport_extent()[0], view.em_width(),
            _visible_key(view, rows),
            view.settings().get("word_wrap"), view.settings().get("wrap_width"))
@@ -178,14 +192,16 @@ def refresh(view, force=False):
         return
     _last[view.id()] = key
 
-    phantoms = _phantoms.get(view.id())
-    if phantoms is None:
-        phantoms = _phantoms[view.id()] = sublime.PhantomSet(view, PHANTOM_KEY)
-    phantoms.update([
-        sublime.Phantom(sublime.Region(point), _html(pad),
-                        sublime.LAYOUT_INLINE)
-        for point, pad in padding(view)
-    ])
+    # Erased and drawn afresh every time, not diffed with a PhantomSet. The
+    # RTL view rewrites its whole buffer on every keystroke, which leaves the
+    # old phantoms anchored wherever that rewrite collapsed them; a PhantomSet
+    # then takes some of those for new ones that are already drawn, and the
+    # line they belong to loses its padding.
+    view.erase_phantoms(PHANTOM_KEY)
+    for point, pad in padding(view):
+        view.add_phantom(PHANTOM_KEY, sublime.Region(point), _html(pad),
+                         sublime.LAYOUT_INLINE)
+    _drawn[view.id()] = view
 
 
 def _poll():
@@ -208,9 +224,10 @@ def plugin_loaded():
 
 def plugin_unloaded():
     _alive[0] = False
-    for phantoms in _phantoms.values():
-        phantoms.update([])
-    _phantoms.clear()
+    for view in _drawn.values():
+        if view.is_valid():
+            view.erase_phantoms(PHANTOM_KEY)
+    _drawn.clear()
     _last.clear()
 
 
@@ -237,5 +254,5 @@ class RtlAlignListener(sublime_plugin.EventListener):
         sublime.set_timeout(lambda: refresh(view), 1)
 
     def on_close(self, view):
-        _phantoms.pop(view.id(), None)
+        _drawn.pop(view.id(), None)
         _last.pop(view.id(), None)
