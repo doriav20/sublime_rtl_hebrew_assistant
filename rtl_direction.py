@@ -1,8 +1,7 @@
 """Set a file's direction: Ctrl+Right Shift for RTL, Ctrl+Left Shift for LTR.
 
 The command, rtl_direction, works anywhere: right to left turns the RTL
-view on and lines the text up on the right; left to right puts the file
-back. On Windows the two chords that Windows edit boxes use for the same
+view on, left to right puts the file back. On Windows the two chords that Windows edit boxes use for the same
 thing run it too. Sublime's key bindings cannot tell the left Shift from
 the right one, nor bind modifiers on their own, so a thread samples the key
 states every few milliseconds, only acting while a Sublime window is in
@@ -26,7 +25,6 @@ SETTINGS_FILE = "RTLAssistant.sublime-settings"
 
 INPLACE_FLAG = "rtl_inplace"            # set by rtl_inplace on a rendered view
 SOURCE_ID = "rtl_source_id"             # set by rtl_split on a mirror view
-ALIGN_SETTING = "rtl_align_right"
 
 POLL_SECONDS = 0.025
 
@@ -37,13 +35,6 @@ _MODIFIERS = {VK_SHIFT, VK_CONTROL, VK_MENU, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4,
 # every other key, mouse buttons included (a Ctrl+Shift+click is no chord)
 _OTHER_KEYS = [vk for vk in range(0x01, 0xFF)
                if vk not in _MODIFIERS and vk not in (0x07, 0xFF)]
-
-
-def aligned(view):
-    value = view.settings().get(ALIGN_SETTING)
-    if value is None:
-        value = sublime.load_settings(SETTINGS_FILE).get(ALIGN_SETTING, False)
-    return bool(value)
 
 
 def keys_enabled():
@@ -57,17 +48,15 @@ def keys_enabled():
 def set_direction(view, direction):
     """Make the view read right to left, or put it back to left to right."""
     settings = view.settings()
+    if settings.get(SOURCE_ID) is not None:
+        # the mirror of the split pane: it is right to left by nature, so
+        # left to right closes it and leaves the file as it is
+        if direction == LTR:
+            view.run_command("rtl_split_close")
+        return
     rendered = bool(settings.get(INPLACE_FLAG))
-    if direction == RTL:
-        if not rendered and settings.get(SOURCE_ID) is None:
-            view.run_command("rtl_toggle")
-        if not aligned(view):
-            view.run_command("rtl_align_right_toggle")
-    else:
-        if aligned(view):
-            view.run_command("rtl_align_right_toggle")
-        if rendered:
-            view.run_command("rtl_toggle")
+    if (direction == RTL) != rendered:
+        view.run_command("rtl_toggle")
 
 
 class RtlDirectionCommand(sublime_plugin.TextCommand):

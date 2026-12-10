@@ -18,8 +18,9 @@ with this       ﺳﻼﻡ ﺩﻧﯿﺎ                joined, right to left
 
 This is a fork of [RTL Assistant](https://github.com/jd1378/sublime_rtl_assistant)
 that adds fuller Hebrew support — niqqud, cantillation, currency signs and
-direction controls (see *Hebrew*) — and **Align Right**, which lines
-right-to-left text up against the right edge of the window.
+direction controls (see *Hebrew*) — draws right-to-left lines against the
+right edge of the window, where they are read, and switches direction with
+Ctrl+Right Shift and Ctrl+Left Shift.
 
 ## Install
 
@@ -62,12 +63,10 @@ Editing works as you would expect. Typing, Backspace, Delete, Ctrl+Backspace,
 arrow keys and Ctrl+Arrow all operate on the text rather than on screen
 positions, so a word runs in the direction it reads.
 
-Command Palette → **RTL: Toggle Align Right** lines right-to-left text up
-against the right edge of the window, in either mode. See *Align Right* below.
-
 **Ctrl+Right Shift** and **Ctrl+Left Shift** set the direction the way they
-do in Windows edit boxes. Ctrl+Right Shift makes the file read right to left:
-the RTL view, aligned right. Ctrl+Left Shift puts it back to left to right.
+do in Windows edit boxes. Ctrl+Right Shift turns the RTL view on;
+Ctrl+Left Shift puts the file back to left to right (in the split pane, it
+closes the pane).
 A chord counts when you let go of it, and only if you pressed no other key
 with it, so Ctrl+Shift+P and the like work as before. The keys work on
 Windows; anywhere, the Command Palette has **RTL: Right to Left** and
@@ -84,9 +83,6 @@ Preferences → Package Settings → RTLAssistant → Settings.
 
     // never render a file larger than this, in characters
     "rtl_max_file_size": 1048576,
-
-    // line right-to-left text up against the right edge of the window
-    "rtl_align_right": false,
 
     // font for a file with Hebrew in it: "auto", a font name, or false
     "rtl_hebrew_font": "auto",
@@ -110,13 +106,13 @@ leave the font alone.
 file actually contains right-to-left letters. Files without any are untouched,
 so enabling it costs nothing on a codebase that has none.
 
-### Align Right
+### Right-to-left lines sit on the right
 
-Sublime starts every line at the left margin; it has no text alignment. With
-`rtl_align_right` on, each right-to-left line in a rendered view — the RTL view
-or the split pane — is pushed over so it starts at the right edge of the
-window, the way it is read. **RTL: Toggle Align Right**, also on the **View**
-menu, switches it for the current view without changing the default.
+Sublime starts every line at the left margin; it has no text alignment. In a
+rendered view — the RTL view or the split pane — each right-to-left line is
+pushed over so it ends at the right edge of the window, the way it is read.
+This is part of the RTL view, not a separate option: turning the RTL view on
+lines the text up on the right, turning it off puts it back.
 
 - A line goes right when its paragraph reads right to left, judged by its first
   letter. An English line with a Hebrew comment in it stays on the left. A line
@@ -187,9 +183,6 @@ cell. Like the font, this is set on that view alone; set `rtl_hebrew_gdi` to
 Hebrew ends at its left, so that is where `Ctrl+A` puts the caret, not at the
 right where the line starts.
 
-To have Hebrew lines start from the right edge of the window, turn on
-**Align Right** (see *Settings*).
-
 ## Trade-offs
 
 Worth knowing before you pick a mode.
@@ -257,7 +250,7 @@ lookup for every line you did not touch.
 Measured on CPython 3.13; Sublime's plugin host is slower, so expect roughly
 1.5–2× for the first render. Typing stays imperceptible either way.
 
-Align Right lives in `rtl_align.py`. Each right-to-left line gets an inline
+The right alignment lives in `rtl_align.py`. Each right-to-left line gets an inline
 phantom before its first character, as wide as the room the window has to
 spare. That room is measured on screen, from where Sublime actually draws the
 line's two ends, so a font that draws some letters wider than others still
@@ -286,7 +279,7 @@ python3 tests/run.py
 
 Covers presentation forms against expected codepoints, bidi reordering, bracket
 pairing, mark placement, edit translation, the in-place editing state machine
-driven through a fake view, Align Right against a fake layout, and the choice
+driven through a fake view, the right alignment against a fake layout, and the choice
 of font for Hebrew.
 
 ## Bidirectional text support

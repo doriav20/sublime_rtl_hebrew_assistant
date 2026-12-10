@@ -1,4 +1,8 @@
-"""Align Right: right-to-left lines start from the right edge of the window.
+"""Right-to-left lines start from the right edge of the window.
+
+This is part of the RTL view, not an option of its own: wherever this package
+renders text right to left, the lines that read that way are drawn on the
+right, as they are read.
 
 Sublime has no text alignment at all; every line starts at the left margin.
 This pushes each right-to-left line over with an inline phantom -- a piece of
@@ -27,9 +31,6 @@ import sublime_plugin
 
 from .lib.rtl_shaper import paragraph_directions
 
-ALIGN_SETTING = "rtl_align_right"
-SETTINGS_FILE = "RTLAssistant.sublime-settings"
-
 # set by rtl_inplace on a rendered view, and the real text it parks there
 INPLACE_FLAG = "rtl_inplace"
 SHADOW_SETTING = "rtl_shadow"
@@ -54,19 +55,6 @@ FULL_ALIGN_LINES = 2000
 _drawn = {}         # view id -> view, for every view that has phantoms
 _last = {}          # view id -> the inputs the phantoms were last built from
 _alive = [False]    # cleared on unload, which stops the polling
-
-
-def setting(view, key, default=None):
-    """A view setting wins, so the toggle can act on one view; otherwise the
-    package's own settings file, which is where the default is configured."""
-    value = view.settings().get(key)
-    if value is not None:
-        return value
-    return sublime.load_settings(SETTINGS_FILE).get(key, default)
-
-
-def is_enabled(view):
-    return bool(setting(view, ALIGN_SETTING, False))
 
 
 def is_rendered(view):
@@ -133,10 +121,10 @@ def _usable_width(view):
 def padding(view):
     """-> [(point, pixels)]: where each phantom goes and how wide it is.
 
-    Empty when the feature is off, the view is not rendered, or its text and
-    the real text it stands for disagree on how many lines there are.
+    Empty when the view is not rendered, or its text and the real text it
+    stands for disagree on how many lines there are.
     """
-    if not (is_enabled(view) and is_rendered(view)):
+    if not is_rendered(view):
         return []
     text = logical_text(view)
     if text is None:
@@ -184,7 +172,7 @@ def clear(view):
 def refresh(view, force=False):
     if not view.is_valid():
         return
-    if not (is_enabled(view) and is_rendered(view)):
+    if not is_rendered(view):
         if view.id() in _drawn:
             clear(view)
         return
@@ -233,17 +221,6 @@ def plugin_unloaded():
             view.erase_phantoms(PHANTOM_KEY)
     _drawn.clear()
     _last.clear()
-
-
-class RtlAlignRightToggleCommand(sublime_plugin.TextCommand):
-    """Align right-to-left lines to the right in this view, or stop."""
-
-    def run(self, edit):
-        self.view.settings().set(ALIGN_SETTING, not is_enabled(self.view))
-        refresh(self.view, force=True)
-
-    def is_checked(self):
-        return is_enabled(self.view)
 
 
 class RtlAlignListener(sublime_plugin.EventListener):

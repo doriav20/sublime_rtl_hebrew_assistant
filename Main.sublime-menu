@@ -4,8 +4,7 @@
 		"caption": "View",
 		"children": [
 			{ "caption": "-", "id": "rtl_assistant" },
-			{ "caption": "RTL View", "command": "rtl_toggle", "checkbox": true },
-			{ "caption": "RTL Align Right", "command": "rtl_align_right_toggle", "checkbox": true }
+			{ "caption": "RTL View", "command": "rtl_toggle", "checkbox": true }
 		]
 	},
 	{

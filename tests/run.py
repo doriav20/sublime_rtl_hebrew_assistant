@@ -727,7 +727,7 @@ def pads(view):
 # no-break space the phantom draws itself
 section("align right: which lines move, and how far")
 doc = "שלום עולם\n2024\nhello world\n\nשלום world"
-view = rendered_view(doc, rtl_align_right=True)
+view = rendered_view(doc)
 check("right-to-left lines are padded to the right edge",
       pads(view), [(0, 400 - 20 - 90 - 10), (1, 400 - 20 - 40 - 10),
                    (4, 400 - 20 - 100 - 10)])
@@ -737,41 +737,37 @@ check("every padded line ends at the same point",
       [LayoutView.ORIGIN + 400 - 20])
 
 check("a file ending in a newline is aligned too, empty last line and all",
-      pads(rendered_view("שלום עולם\n", rtl_align_right=True)),
+      pads(rendered_view("שלום עולם\n")),
       [(0, 400 - 20 - 90 - 10), (1, 400 - 20 - 10)])
 check("an empty line inside Hebrew keeps the caret on the right",
-      pads(rendered_view("שלום\n\nעולם", rtl_align_right=True))[1],
+      pads(rendered_view("שלום\n\nעולם"))[1],
       (1, 400 - 20 - 10))
 check("an empty line after English stays on the left",
-      [row for row, _ in pads(rendered_view("שלום\nhello\n",
-                                            rtl_align_right=True))], [0])
+      [row for row, _ in pads(rendered_view("שלום\nhello\n"))], [0])
 
 # Ctrl+A puts the caret at the very end of the buffer. In a Hebrew file that
 # ends with a newline it is on the empty last line, so that line's padding is
 # what decides where the caret is drawn.
-view = rendered_view("שלום עולם\nמחיר 45₪\n", rtl_align_right=True)
+view = rendered_view("שלום עולם\nמחיר 45₪\n")
 end_row = view.rowcol(view.size())[0]
 check("after select-all the caret's line is padded to the right edge",
       dict(pads(view)).get(end_row), 400 - 20 - 10)
 
-check("off unless asked for", pads(rendered_view(doc)), [])
-
 plain = LayoutView(doc)
-plain._settings["rtl_align_right"] = True
 check("nothing moves where the text is not rendered", pads(plain), [])
 
 long_line = "מילה " * 40
-view = rendered_view(long_line.strip() + "\nשלום", rtl_align_right=True,
+view = rendered_view(long_line.strip() + "\nשלום",
                      word_wrap=True)
 check("a line that already wraps is left as it is",
       [row for row, _ in pads(view)], [1])
 
-view = rendered_view("שלום", rtl_align_right=True, word_wrap=True,
+view = rendered_view("שלום", word_wrap=True,
                      wrap_width=20)
 check("a wrap width narrower than the window is respected",
       pads(view), [(0, 20 * 10 - 20 - 40 - 10)])
 
-view = rendered_view("שלום\nעולם", rtl_align_right=True)
+view = rendered_view("שלום\nעולם")
 view._settings[inplace.SHADOW_SETTING] = "שלום"
 check("nothing moves while the text and its rendering disagree",
       pads(view), [])
@@ -780,15 +776,13 @@ section("align right: the split pane")
 source = LayoutView("שלום עולם\nhello")
 mirror = LayoutView(shaper.to_visual_text(source.text))
 mirror._settings[align.SOURCE_ID] = source.id()
-mirror._settings["rtl_align_right"] = True
 check("the mirror is aligned from its source's real text",
       pads(mirror), [(0, 400 - 20 - 90 - 10)])
 
-section("align right: phantoms and the toggle")
-_sublime.load_settings = lambda name: {"rtl_align_right": True}
+section("align right: part of the RTL view")
 view = rendered_view("שלום עולם")
 align.refresh(view, force=True)
-check("on by the package setting", len(view.phantoms), 1)
+check("on as soon as the RTL view is", len(view.phantoms), 1)
 check("drawn before the line, inline",
       (view.phantoms[0].region.a, view.phantoms[0].layout), (0, 1))
 check("as padding the width of the spare room",
@@ -796,12 +790,12 @@ check("as padding the width of the spare room",
 check("and nothing is added to the text", view.text,
       shaper.to_visual_text("שלום עולם"))
 
-align.RtlAlignRightToggleCommand(view).run(None)
-check("the toggle turns it off for this view", view.phantoms, [])
-check("and says so on the menu",
-      align.RtlAlignRightToggleCommand(view).is_checked(), False)
-align.RtlAlignRightToggleCommand(view).run(None)
-check("and back on", len(view.phantoms), 1)
+view._settings["rtl_align_right"] = False
+align.refresh(view, force=True)
+check("a stale rtl_align_right left on a view changes nothing",
+      len(view.phantoms), 1)
+check("there is no separate Align Right command any more",
+      hasattr(align, "RtlAlignRightToggleCommand"), False)
 
 inplace.turn_off(view)
 align.refresh(view)
@@ -1044,7 +1038,6 @@ check("a spoiled chord does not spoil the next",
 
 section("the direction command")
 inplace._states.clear()
-_sublime.load_settings = lambda name: {}
 
 
 def command_view(text):
@@ -1053,12 +1046,10 @@ def command_view(text):
     internal = view.run_command
 
     def run_command(name, args=None):
-        if name == "rtl_toggle":
+        if name in ("rtl_toggle", "rtl_split_close"):
             view.asked.append(name)
-            inplace.RtlToggleCommand(view).run(None)
-        elif name == "rtl_align_right_toggle":
-            view.asked.append(name)
-            view._settings["rtl_align_right"] = not direction.aligned(view)
+            if name == "rtl_toggle":
+                inplace.RtlToggleCommand(view).run(None)
         else:
             internal(name, args)        # the RTL view's own edits
     view.run_command = run_command
@@ -1067,34 +1058,29 @@ def command_view(text):
 
 view = command_view("שלום עולם")
 direction.set_direction(view, "rtl")
-check("right to left turns the view on and aligns it",
-      (bool(view._settings.get("rtl_inplace")),
-       view._settings.get("rtl_align_right")), (True, True))
-check("the buffer shows the text in screen order",
-      view.text, "םלוע םולש")
+check("right to left turns the RTL view on",
+      bool(view._settings.get("rtl_inplace")), True)
+check("the buffer shows the text in screen order", view.text, "םלוע םולש")
 direction.set_direction(view, "rtl")
-check("pressing it again changes nothing",
-      view.asked, ["rtl_toggle", "rtl_align_right_toggle"])
+check("pressing it again changes nothing", view.asked, ["rtl_toggle"])
 direction.set_direction(view, "ltr")
 check("left to right puts the file back",
-      (bool(view._settings.get("rtl_inplace")),
-       view._settings.get("rtl_align_right"), view.text),
-      (False, False, "שלום עולם"))
+      (bool(view._settings.get("rtl_inplace")), view.text),
+      (False, "שלום עולם"))
 direction.set_direction(view, "ltr")
-check("and pressing that again changes nothing", len(view.asked), 4)
+check("and pressing that again changes nothing", len(view.asked), 2)
 
-_sublime.load_settings = lambda name: {"rtl_align_right": True}
-view = command_view("שלום")
-direction.set_direction(view, "rtl")
-check("Align Right already on in the settings is left on",
-      direction.aligned(view), True)
-_sublime.load_settings = lambda name: {}
+english = command_view("hello")
+direction.set_direction(english, "ltr")
+check("left to right on a plain file does nothing", english.asked, [])
 
 mirror = command_view("םולש")
 mirror._settings["rtl_source_id"] = 99
 direction.set_direction(mirror, "rtl")
-check("in a split pane it only aligns, the pane is already RTL",
-      mirror.asked, ["rtl_align_right_toggle"])
+check("in the split pane right to left does nothing; it is RTL already",
+      mirror.asked, [])
+direction.set_direction(mirror, "ltr")
+check("and left to right closes the pane", mirror.asked, ["rtl_split_close"])
 inplace._states.clear()
 
 print("\n%d checks, %d failed" % (_count[0], len(_failures)))

@@ -14,16 +14,6 @@
 	// default is about a megabyte, which renders in well under a second.
 	"rtl_max_file_size": 1048576,
 
-	// Line right-to-left text up against the right edge of the window, as it
-	// is read. Applies wherever the text is rendered -- the RTL view or the
-	// split pane -- and only to lines whose paragraph reads right to left, so
-	// an English line with a Hebrew or Arabic comment in it stays on the left.
-	//
-	// The space is drawn, not typed: nothing is added to the file. A line too
-	// long for the window is left as it is. "RTL: Toggle Align Right" turns
-	// it on or off for one view without changing this default.
-	"rtl_align_right": false,
-
 	// The font for a file with Hebrew in it.
 	//
 	// Sublime gives every character a fixed-width cell. A font with no Hebrew
@@ -47,8 +37,8 @@
 	// their font_options); set false to leave the renderer alone.
 	"rtl_hebrew_gdi": true,
 
-	// Windows only: Ctrl+Right Shift makes the file read right to left (the
-	// RTL view, aligned right) and Ctrl+Left Shift puts it back, as in Windows
+	// Windows only: Ctrl+Right Shift turns the RTL view on and Ctrl+Left
+	// Shift turns it off, as Windows edit boxes set a paragraph's direction
 	// edit boxes. A chord counts when it is let go, and only if no other key
 	// was pressed with it. Set false to have the two chords do nothing.
 	"rtl_direction_keys": true
