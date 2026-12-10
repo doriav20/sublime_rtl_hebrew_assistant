@@ -30,9 +30,37 @@ class Region(object):
     def empty(self):
         return self.a == self.b
 
+    def begin(self):
+        return min(self.a, self.b)
+
+    def end(self):
+        return max(self.a, self.b)
+
+
+class Phantom(object):
+    def __init__(self, region, content, layout):
+        self.region = region
+        self.content = content
+        self.layout = layout
+
+
+class PhantomSet(object):
+    def __init__(self, view, key):
+        self.view = view
+        self.key = key
+        view.phantoms = []
+
+    def update(self, phantoms):
+        self.view.phantoms = list(phantoms)
+
 
 _sublime = types.ModuleType("sublime")
 _sublime.Region = Region
+_sublime.Phantom = Phantom
+_sublime.PhantomSet = PhantomSet
+_sublime.LAYOUT_INLINE = 1
+_views_by_id = {}
+_sublime.View = lambda view_id: _views_by_id[view_id]
 _sublime.set_timeout = lambda fn, ms=0: fn()
 _sublime.windows = lambda: []
 _sublime.load_settings = lambda name: {}
@@ -65,6 +93,7 @@ sys.modules["sublime_plugin"] = _plugin
 
 shaper = importlib.import_module(PKG_NAME + ".lib.rtl_shaper")
 inplace = importlib.import_module(PKG_NAME + ".rtl_inplace")
+align = importlib.import_module(PKG_NAME + ".rtl_align")
 
 
 # --------------------------------------------------------------------------
@@ -610,6 +639,154 @@ listener.on_pre_save(view)
 check("what is written is the real text", view.text, "سلام world")
 check("with no presentation forms",
       [c for c in view.text if 0xFB50 <= ord(c) <= 0xFEFF], [])
+
+# --------------------------------------------------------------------------
+# 6. align right
+# --------------------------------------------------------------------------
+
+section("which lines read right to left")
+check("each line by its own first letter",
+      shaper.paragraph_directions(["שלום world", "hello עולם"]),
+      [True, False])
+check("a line with no letters follows the one above",
+      shaper.paragraph_directions(["שלום", "2024", "hello", "2024"]),
+      [True, True, False, False])
+check("or the one below when it opens the file",
+      shaper.paragraph_directions(["", "12:30", "שלום"]), [True, True, True])
+check("a file with no letters at all reads left to right",
+      shaper.paragraph_directions(["", "1 + 1"]), [False, False])
+
+
+class LayoutView(FakeView):
+    """A view that lays its text out the way Sublime does in a monospace
+    font: one cell per character, from a fixed left origin, wrapping at the
+    window's width when word wrap is on."""
+
+    EM = 10.0
+    ORIGIN = 8.0
+
+    def __init__(self, text="", width=400.0):
+        FakeView.__init__(self, text)
+        self.width = width
+        self.phantoms = []
+        _views_by_id[self._id] = self
+
+    def is_valid(self):
+        return True
+
+    def viewport_extent(self):
+        return (self.width, 300.0)
+
+    def em_width(self):
+        return self.EM
+
+    def change_count(self):
+        return hash(self.text)
+
+    def visible_region(self):
+        return Region(0, self.size())
+
+    def lines(self, region):
+        rows, start = [], 0
+        for line in self.text.split("\n"):
+            rows.append(Region(start, start + len(line)))
+            start += len(line) + 1
+        return rows
+
+    def rowcol(self, point):
+        row = self.text.count("\n", 0, point)
+        return row, point - (self.text.rfind("\n", 0, point) + 1)
+
+    def text_to_layout(self, point):
+        row, col = self.rowcol(point)
+        wrapped = 0
+        if self._settings.get("word_wrap"):
+            per_row = int((self.width - self.ORIGIN) // self.EM)
+            if col > per_row:
+                wrapped = (col - 1) // per_row
+                col -= wrapped * per_row
+        return (self.ORIGIN + col * self.EM, row * 1000.0 + wrapped * 20.0)
+
+
+def rendered_view(text, **settings):
+    view = LayoutView(text)
+    inplace.turn_on(view)
+    view._settings.update(settings)
+    return view
+
+
+def pads(view):
+    return [(view.rowcol(point)[0], pad) for point, pad in align.padding(view)]
+
+
+# usable width: 400 wide, less two characters of margin, less the one-character
+# no-break space the phantom draws itself
+section("align right: which lines move, and how far")
+doc = "שלום עולם\n2024\nhello world\n\nשלום world"
+view = rendered_view(doc, rtl_align_right=True)
+check("right-to-left lines are padded to the right edge",
+      pads(view), [(0, 400 - 20 - 90 - 10), (1, 400 - 20 - 40 - 10),
+                   (4, 400 - 20 - 100 - 10)])
+check("every padded line ends at the same point",
+      sorted(set(LayoutView.ORIGIN + pad + 10 + len(view.text.split("\n")[row]) * 10
+                 for row, pad in pads(view))),
+      [LayoutView.ORIGIN + 400 - 20])
+
+check("off unless asked for", pads(rendered_view(doc)), [])
+
+plain = LayoutView(doc)
+plain._settings["rtl_align_right"] = True
+check("nothing moves where the text is not rendered", pads(plain), [])
+
+long_line = "מילה " * 40
+view = rendered_view(long_line.strip() + "\nשלום", rtl_align_right=True,
+                     word_wrap=True)
+check("a line that already wraps is left as it is",
+      [row for row, _ in pads(view)], [1])
+
+view = rendered_view("שלום", rtl_align_right=True, word_wrap=True,
+                     wrap_width=20)
+check("a wrap width narrower than the window is respected",
+      pads(view), [(0, 20 * 10 - 20 - 40 - 10)])
+
+view = rendered_view("שלום\nעולם", rtl_align_right=True)
+view._settings[inplace.SHADOW_SETTING] = "שלום"
+check("nothing moves while the text and its rendering disagree",
+      pads(view), [])
+
+section("align right: the split pane")
+source = LayoutView("שלום עולם\nhello")
+mirror = LayoutView(shaper.to_visual_text(source.text))
+mirror._settings[align.SOURCE_ID] = source.id()
+mirror._settings["rtl_align_right"] = True
+check("the mirror is aligned from its source's real text",
+      pads(mirror), [(0, 400 - 20 - 90 - 10)])
+
+section("align right: phantoms and the toggle")
+_sublime.load_settings = lambda name: {"rtl_align_right": True}
+view = rendered_view("שלום עולם")
+align.refresh(view, force=True)
+check("on by the package setting", len(view.phantoms), 1)
+check("drawn before the line, inline",
+      (view.phantoms[0].region.a, view.phantoms[0].layout), (0, 1))
+check("as padding the width of the spare room",
+      "padding-left: 280px" in view.phantoms[0].content, True)
+check("and nothing is added to the text", view.text,
+      shaper.to_visual_text("שלום עולם"))
+
+align.RtlAlignRightToggleCommand(view).run(None)
+check("the toggle turns it off for this view", view.phantoms, [])
+check("and says so on the menu",
+      align.RtlAlignRightToggleCommand(view).is_checked(), False)
+align.RtlAlignRightToggleCommand(view).run(None)
+check("and back on", len(view.phantoms), 1)
+
+inplace.turn_off(view)
+align.refresh(view)
+check("turning the RTL view off takes the padding away", view.phantoms, [])
+_sublime.load_settings = lambda name: {}
+inplace._states.clear()
+inplace._auto_declined.clear()
 
 # --------------------------------------------------------------------------
 

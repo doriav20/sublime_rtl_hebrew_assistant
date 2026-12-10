@@ -64,13 +64,36 @@ Preferences → Package Settings → RTLAssistant → Settings.
     "rtl_auto_render": false,
 
     // never render a file larger than this, in characters
-    "rtl_max_file_size": 1048576
+    "rtl_max_file_size": 1048576,
+
+    // line right-to-left text up against the right edge of the window
+    "rtl_align_right": false
 }
 ```
 
 `rtl_auto_render` needs two things to be true: the setting is on, *and* the
 file actually contains right-to-left letters. Files without any are untouched,
 so enabling it costs nothing on a codebase that has none.
+
+### Align Right
+
+Sublime starts every line at the left margin; it has no text alignment. With
+`rtl_align_right` on, each right-to-left line in a rendered view — the RTL view
+or the split pane — is pushed over so it starts at the right edge of the
+window, the way it is read. **RTL: Toggle Align Right**, also on the **View**
+menu, switches it for the current view without changing the default.
+
+- A line goes right when its paragraph reads right to left, judged by its first
+  letter. An English line with a Hebrew comment in it stays on the left. A line
+  with no letters at all, such as a date, follows the line above it.
+- The space is drawn, not typed. Nothing is added to the file, the undo history
+  or the clipboard.
+- It follows the window: resize it or split the pane and the lines move to the
+  new edge within half a second.
+- A line too long for the window is left where it is, and so is every row of a
+  line that word wrap has already broken.
+- Clicking in the empty space to the left of a line puts the caret at the left
+  end of the line, which in a right-to-left line is its logical end.
 
 ## Scripts
 
@@ -114,6 +137,9 @@ font, and the letters then overlap or leave gaps. On Windows, `Courier New` and
 ```json
 { "font_face": "Courier New" }
 ```
+
+To have Hebrew lines start from the right edge of the window, turn on
+**Align Right** (see *Settings*).
 
 ## Trade-offs
 
@@ -182,6 +208,13 @@ lookup for every line you did not touch.
 Measured on CPython 3.13; Sublime's plugin host is slower, so expect roughly
 1.5–2× for the first render. Typing stays imperceptible either way.
 
+Align Right lives in `rtl_align.py`. Each right-to-left line gets an inline
+phantom before its first character, as wide as the room the window has to
+spare. That room is measured on screen, from where Sublime actually draws the
+line's two ends, so a font that draws some letters wider than others still
+lines up. Above 2,000 lines only the part of the file near the screen is
+aligned, so a long file costs no more than a short one.
+
 ## Tests
 
 The shaping and editing logic runs outside Sublime:
@@ -191,8 +224,8 @@ python3 tests/run.py
 ```
 
 Covers presentation forms against expected codepoints, bidi reordering, bracket
-pairing, mark placement, edit translation, and the in-place editing state
-machine driven through a fake view.
+pairing, mark placement, edit translation, the in-place editing state machine
+driven through a fake view, and Align Right against a fake layout.
 
 ## Bidirectional text support
 

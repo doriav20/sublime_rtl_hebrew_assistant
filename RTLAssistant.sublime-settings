@@ -12,5 +12,15 @@
 	// Rendering is linear in file size and runs once when a view opens, so a
 	// very large file would stall the editor rather than merely be slow. The
 	// default is about a megabyte, which renders in well under a second.
-	"rtl_max_file_size": 1048576
+	"rtl_max_file_size": 1048576,
+
+	// Line right-to-left text up against the right edge of the window, as it
+	// is read. Applies wherever the text is rendered -- the RTL view or the
+	// split pane -- and only to lines whose paragraph reads right to left, so
+	// an English line with a Hebrew or Arabic comment in it stays on the left.
+	//
+	// The space is drawn, not typed: nothing is added to the file. A line too
+	// long for the window is left as it is. "RTL: Toggle Align Right" turns
+	// it on or off for one view without changing this default.
+	"rtl_align_right": false
 }

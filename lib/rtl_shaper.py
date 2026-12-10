@@ -598,6 +598,33 @@ def base_level(text, default=0):
     return default
 
 
+def paragraph_directions(lines):
+    """Which lines read right to left, one bool per line.
+
+    A line's own first strong letter decides. A line with none -- a number, a
+    date, a lone bracket -- belongs to the paragraphs around it, so it takes
+    the direction of the nearest line above that has one, or failing that the
+    nearest below. Each line is still reordered on its own; this only says
+    which edge of the window it should sit against.
+    """
+    own = [base_level(line, default=None) for line in lines]
+    following = [None] * len(own)       # nearest own direction at or below
+    nearest = None
+    for index in range(len(own) - 1, -1, -1):
+        if own[index] is not None:
+            nearest = own[index]
+        following[index] = nearest
+    result = []
+    previous = None
+    for index, level in enumerate(own):
+        if level is None:
+            level = previous if previous is not None else following[index]
+        else:
+            previous = level
+        result.append(level == 1)
+    return result
+
+
 def _is_plain(line, direction):
     """True when nothing in the line can shape or reorder, so it already is
     its own visual form."""
