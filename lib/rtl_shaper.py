@@ -946,6 +946,25 @@ def buffer_logical_caret(text, vis_pos, direction='auto'):
     return _row_offset(lines, row) + logical_caret(line, col, direction, prefer)
 
 
+def select_all_region(text, direction='auto'):
+    """-> (a, b): select-all over the rendering of `text`, caret at b.
+
+    A selection is one contiguous run of the rendered buffer, so it has to
+    span 0 to its full length; all there is to decide is which end the caret
+    sits at. Left to Sublime it is always the far end -- the right end of
+    the last line, which in a right-to-left line is where the text *starts*.
+    Select-all should leave the caret where the text ends, so it goes to
+    whichever end is nearer to where that is drawn. The text's end is always
+    on the last line, so with several lines that is the far end; on a single
+    line it is whichever end is closer -- the left one for a line of Hebrew.
+    """
+    size = len(to_visual_text(text, direction))
+    end = buffer_visual_caret(text, len(text), direction)
+    if '\n' not in text and end < size - end:
+        return size, 0
+    return 0, size
+
+
 def to_visual_text(text, direction='auto'):
     """Whole buffer. Each line is its own paragraph, so line count is kept
     one-to-one with the source and line N still means line N."""

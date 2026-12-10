@@ -86,6 +86,7 @@ inplace = importlib.import_module(PKG_NAME + ".rtl_inplace")
 align = importlib.import_module(PKG_NAME + ".rtl_align")
 font = importlib.import_module(PKG_NAME + ".rtl_font")
 hfont = importlib.import_module(PKG_NAME + ".lib.hebrew_font")
+split = importlib.import_module(PKG_NAME + ".rtl_split")
 
 
 # --------------------------------------------------------------------------
@@ -908,6 +909,61 @@ check("turning the setting off takes the font off",
 
 _sublime.load_settings = lambda name: {}
 font._families[:] = []
+
+# --------------------------------------------------------------------------
+# 8. select-all leaves the caret where the text ends
+# --------------------------------------------------------------------------
+
+section("select-all: which end holds the caret")
+check("a line of Hebrew: the left end, where it ends",
+      shaper.select_all_region("שלום עולם"), (9, 0))
+check("a line of English: the right end, as usual",
+      shaper.select_all_region("hello"), (0, 5))
+check("Hebrew ending in a newline: the far end, on the empty last line",
+      shaper.select_all_region("שלום\nעולם\n"), (0, 10))
+check("several lines: the far end keeps it on the last line",
+      shaper.select_all_region("שלום\nעולם"), (0, 9))
+check("an empty buffer", shaper.select_all_region(""), (0, 0))
+samples = ("שלום עולם", "سلام دنیا", "hello עולם", "שלום\nworld")
+check("the selection always covers the whole rendered buffer",
+      [sorted(shaper.select_all_region(t)) for t in samples],
+      [[0, len(shaper.to_visual_text(t))] for t in samples])
+
+section("select-all in the RTL view")
+inplace._states.clear()
+listener = inplace.RtlInplaceListener()
+view = FakeView("שלום עולם")
+inplace.turn_on(view)
+state = inplace.state_of(view)
+check("Ctrl+A is taken over",
+      listener.on_text_command(view, "select_all", {}),
+      ("rtl_inplace_select_all", {}))
+inplace.RtlInplaceSelectAllCommand(view).run(None)
+check("everything is selected, caret at the left",
+      [(r.a, r.b) for r in view.sel()], [(9, 0)])
+inplace._follow_caret(view)
+check("which is the end of the real text",
+      state.caret, len("שלום עולם"))
+listener.on_text_command(view, "copy", {})
+check("and copying it yields the real text",
+      _sublime.get_clipboard(), "שלום עולם")
+check("other commands are left alone",
+      listener.on_text_command(view, "move", {"by": "lines"}), None)
+inplace._states.clear()
+
+section("select-all in the split pane")
+source = LayoutView("שלום עולם")
+mirror = LayoutView(shaper.to_visual_text(source.text))
+mirror._settings[split.SOURCE_ID] = source.id()
+split_listener = split.RtlSplitListener()
+check("Ctrl+A is taken over in the mirror",
+      split_listener.on_text_command(mirror, "select_all", {}),
+      ("rtl_split_select_all", {}))
+check("but not in the source, which holds the real text",
+      split_listener.on_text_command(source, "select_all", {}), None)
+split.RtlSplitSelectAllCommand(mirror).run(None)
+check("the mirror selects everything, caret at the left",
+      [(r.a, r.b) for r in mirror.sel()], [(9, 0)])
 
 print("\n%d checks, %d failed" % (_count[0], len(_failures)))
 for label, got, want in _failures:

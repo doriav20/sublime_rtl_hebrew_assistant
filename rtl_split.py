@@ -21,7 +21,8 @@ import sublime
 import sublime_plugin
 
 from .lib.rtl_shaper import (apply_visual_edit, base_level, logical_caret,
-                             step_caret, to_logical, to_visual_text,
+                             select_all_region, step_caret, to_logical,
+                             to_visual_text,
                              visual_caret, visual_span_logical_indices,
                              visual_span_to_logical)
 
@@ -385,6 +386,19 @@ class RtlSourceReplaceCommand(sublime_plugin.TextCommand):
         self.view.replace(edit, sublime.Region(a, b), text)
 
 
+class RtlSplitSelectAllCommand(sublime_plugin.TextCommand):
+    """Internal: select-all in a mirror, caret where the real text ends."""
+
+    def run(self, edit):
+        source = _source_of(self.view)
+        if source is None:
+            a, b = 0, self.view.size()
+        else:
+            a, b = select_all_region(_all_text(source))
+        self.view.sel().clear()
+        self.view.sel().add(sublime.Region(a, b))
+
+
 class RtlNoopCommand(sublime_plugin.TextCommand):
     def run(self, edit):
         pass
@@ -486,6 +500,11 @@ class RtlSplitListener(sublime_plugin.EventListener):
     def on_text_command(self, view, name, args):
         if view.settings().get(SOURCE_ID) is None:
             return None
+
+        # Sublime's select_all leaves the caret at the end of the buffer,
+        # which in a right-to-left line is where the text starts.
+        if name == "select_all":
+            return ("rtl_split_select_all", {})
 
         # undo history belongs to the source buffer, not to the generated view
         if name in HISTORY_COMMANDS:

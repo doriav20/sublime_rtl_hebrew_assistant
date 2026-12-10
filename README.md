@@ -159,6 +159,10 @@ preferences, and every other file, keep the font you chose; if that font
 already has Hebrew letters, nothing changes at all. To pick the font yourself,
 or to turn this off, see `rtl_hebrew_font` under *Settings*.
 
+**Select All leaves the caret where the text ends.** In the RTL view a line of
+Hebrew ends at its left, so that is where `Ctrl+A` puts the caret, not at the
+right where the line starts.
+
 To have Hebrew lines start from the right edge of the window, turn on
 **Align Right** (see *Settings*).
 

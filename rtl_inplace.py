@@ -20,7 +20,8 @@ import sublime_plugin
 
 from .lib.rtl_shaper import (RTL_SCAN_LIMIT, apply_visual_buffer_edit,
                              buffer_logical_caret, buffer_visual_caret,
-                             has_rtl, step_caret, to_logical, to_visual_text,
+                             has_rtl, select_all_region, step_caret,
+                             to_logical, to_visual_text,
                              visual_span_logical_indices,
                              visual_span_to_logical)
 
@@ -536,6 +537,11 @@ class RtlInplaceListener(sublime_plugin.EventListener):
             return None
         args = args or {}
 
+        # Sublime's select_all leaves the caret at the end of the buffer,
+        # which in a right-to-left line is where the text starts.
+        if name == "select_all":
+            return ("rtl_inplace_select_all", {})
+
         if name in HISTORY_COMMANDS:
             forward = name in ("redo", "redo_or_repeat", "soft_redo")
             sublime.set_timeout(
@@ -633,6 +639,19 @@ class RtlInplaceListener(sublime_plugin.EventListener):
         _states.pop(view.id(), None)
         _auto_pending.pop(view.id(), None)
         _auto_declined.discard(view.id())
+
+
+class RtlInplaceSelectAllCommand(sublime_plugin.TextCommand):
+    """Internal: select-all with the caret where the real text ends."""
+
+    def run(self, edit):
+        state = _states.get(self.view.id())
+        if state is None:
+            a, b = 0, self.view.size()
+        else:
+            a, b = select_all_region(state.logical)
+        self.view.sel().clear()
+        self.view.sel().add(sublime.Region(a, b))
 
 
 class RtlInplaceNoopCommand(sublime_plugin.TextCommand):
