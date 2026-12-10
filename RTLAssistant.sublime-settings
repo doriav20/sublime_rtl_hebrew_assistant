@@ -22,5 +22,19 @@
 	// The space is drawn, not typed: nothing is added to the file. A line too
 	// long for the window is left as it is. "RTL: Toggle Align Right" turns
 	// it on or off for one view without changing this default.
-	"rtl_align_right": false
+	"rtl_align_right": false,
+
+	// The font for a file with Hebrew in it.
+	//
+	// Sublime gives every character a fixed-width cell. A font with no Hebrew
+	// letters of its own -- Consolas, the Windows default, is one -- has each
+	// letter borrowed from another font at that font's width, and the letters
+	// overlap or leave gaps. "auto" gives such a file a monospace font that
+	// does have them (Courier New on Windows and macOS, DejaVu Sans Mono on
+	// Linux) and leaves your font alone if it already covers Hebrew. Name a
+	// font to use that one instead, or set false to never change the font.
+	//
+	// Only views with Hebrew in them are changed, and only while it is there;
+	// your preferences and every other file keep the font you chose.
+	"rtl_hebrew_font": "auto"
 }

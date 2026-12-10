@@ -78,9 +78,17 @@ Preferences → Package Settings → RTLAssistant → Settings.
     "rtl_max_file_size": 1048576,
 
     // line right-to-left text up against the right edge of the window
-    "rtl_align_right": false
+    "rtl_align_right": false,
+
+    // font for a file with Hebrew in it: "auto", a font name, or false
+    "rtl_hebrew_font": "auto"
 }
 ```
+
+`rtl_hebrew_font` is `"auto"` by default: a file with Hebrew in it gets a
+monospace font with Hebrew letters if yours has none (see *Hebrew*). Name a
+font, such as `"Miriam Fixed"`, to use that one instead, or set `false` to
+leave the font alone.
 
 `rtl_auto_render` needs two things to be true: the setting is on, *and* the
 file actually contains right-to-left letters. Files without any are untouched,
@@ -139,15 +147,17 @@ Hebrew needs no shaping, only reordering, and gets these details right:
 - **Invisible direction controls** (RLE, PDF, RLI, PDI and the rest) do not
   push the text around them.
 
-Sublime draws every character in a fixed-width cell, so use a monospace font
-that has Hebrew letters of its own. One without them — Consolas, the Windows
-default, for instance — makes the editor borrow each Hebrew letter from another
-font, and the letters then overlap or leave gaps. On Windows, `Courier New` and
-`Miriam Fixed` both have them; `DejaVu Sans Mono` does on any platform:
+**The font is chosen for you.** Sublime draws every character in a fixed-width
+cell. A font with no Hebrew letters of its own — Consolas, the Windows default,
+for instance — makes the editor borrow each Hebrew letter from another font,
+and the letters then overlap or leave gaps. So a file with Hebrew in it is
+given a monospace font that has them: `Courier New` on Windows and macOS (or
+`Miriam Fixed` if that is what is installed), `DejaVu Sans Mono` on Linux.
 
-```json
-{ "font_face": "Courier New" }
-```
+Only that file's view changes, and only while it has Hebrew in it. Your
+preferences, and every other file, keep the font you chose; if that font
+already has Hebrew letters, nothing changes at all. To pick the font yourself,
+or to turn this off, see `rtl_hebrew_font` under *Settings*.
 
 To have Hebrew lines start from the right edge of the window, turn on
 **Align Right** (see *Settings*).
@@ -226,6 +236,11 @@ line's two ends, so a font that draws some letters wider than others still
 lines up. Above 2,000 lines only the part of the file near the screen is
 aligned, so a long file costs no more than a short one.
 
+The Hebrew font is set in `rtl_font.py`, as a `font_face` on the one view and
+never in your preferences. Sublime cannot say which letters a font has, so
+`lib/hebrew_font.py` keeps a short list of monospace fonts known to have Hebrew
+letters, and picks the first of them that is installed.
+
 ## Tests
 
 The shaping and editing logic runs outside Sublime:
@@ -236,7 +251,8 @@ python3 tests/run.py
 
 Covers presentation forms against expected codepoints, bidi reordering, bracket
 pairing, mark placement, edit translation, the in-place editing state machine
-driven through a fake view, and Align Right against a fake layout.
+driven through a fake view, Align Right against a fake layout, and the choice
+of font for Hebrew.
 
 ## Bidirectional text support
 

@@ -48,6 +48,7 @@ _sublime = types.ModuleType("sublime")
 _sublime.Region = Region
 _sublime.Phantom = Phantom
 _sublime.LAYOUT_INLINE = 1
+_sublime.platform = lambda: "windows"
 _views_by_id = {}
 _sublime.View = lambda view_id: _views_by_id[view_id]
 _sublime.set_timeout = lambda fn, ms=0: fn()
@@ -83,6 +84,8 @@ sys.modules["sublime_plugin"] = _plugin
 shaper = importlib.import_module(PKG_NAME + ".lib.rtl_shaper")
 inplace = importlib.import_module(PKG_NAME + ".rtl_inplace")
 align = importlib.import_module(PKG_NAME + ".rtl_align")
+font = importlib.import_module(PKG_NAME + ".rtl_font")
+hfont = importlib.import_module(PKG_NAME + ".lib.hebrew_font")
 
 
 # --------------------------------------------------------------------------
@@ -791,6 +794,106 @@ inplace._states.clear()
 inplace._auto_declined.clear()
 
 # --------------------------------------------------------------------------
+
+# --------------------------------------------------------------------------
+# 7. a font with Hebrew letters for a view with Hebrew text
+# --------------------------------------------------------------------------
+
+section("which font draws Hebrew")
+check("Hebrew found", hfont.has_hebrew("x = 1  # הערה"), True)
+check("niqqud alone counts", hfont.has_hebrew("\u05b8"), True)
+check("Arabic is not Hebrew", hfont.has_hebrew("سلام"), False)
+check("Consolas has no Hebrew", hfont.covers_hebrew("Consolas"), False)
+check("the platform default is not assumed to",
+      hfont.covers_hebrew(""), False)
+check("Courier New has", hfont.covers_hebrew("Courier New"), True)
+check("in any style or spacing", hfont.covers_hebrew(" courier  new Bold"),
+      True)
+check("a longer family is not the same family",
+      hfont.covers_hebrew("Courier Newer"), False)
+
+windows_installed = hfont.windows_families([
+    "Consolas (TrueType)", "Courier New Bold (TrueType)",
+    "Miriam Fixed (TrueType)", "Cambria & Cambria Math (TrueType)"])
+check("registry names become families",
+      sorted(windows_installed),
+      ["cambria", "cambria math", "consolas", "courier new bold",
+       "miriam fixed"])
+
+
+def on_windows(*families):
+    return lambda name: hfont.family_in(name, set(families))
+
+
+check("Consolas is replaced by Courier New",
+      hfont.choose("Consolas", "windows", on_windows("courier new")),
+      "Courier New")
+check("or Miriam Fixed when that is all there is",
+      hfont.choose("Consolas", "windows", on_windows("miriam fixed")),
+      "Miriam Fixed")
+check("a font that has Hebrew is kept",
+      hfont.choose("Courier New", "windows", on_windows("courier new")), None)
+check("nothing is changed when nothing better is installed",
+      hfont.choose("Consolas", "windows", on_windows("consolas")), None)
+check("Linux prefers DejaVu Sans Mono",
+      hfont.choose("", "linux",
+                   on_windows("dejavu sans mono", "liberation mono")),
+      "DejaVu Sans Mono")
+
+section("the font follows the Hebrew in the view")
+font._families[:] = [{"consolas", "courier new", "miriam fixed"}]
+_sublime.load_settings = lambda name: (
+    {"font_face": "Consolas"} if name.startswith("Preferences") else {})
+
+
+def font_view(text, **settings):
+    view = FakeView(text)
+    view._settings.update({"font_face": "Consolas"})
+    view._settings.update(settings)
+    view.is_valid = lambda: True
+    return view
+
+
+view = font_view("שלום עולם")
+font.check(view)
+check("a Hebrew file gets a font with Hebrew letters",
+      view._settings.get("font_face"), "Courier New")
+
+plain = font_view("def main(): pass")
+font.check(plain)
+check("a file with no Hebrew keeps its font",
+      plain._settings.get("font_face"), "Consolas")
+
+view.text = "def main(): pass"
+font.check(view)
+check("the font comes off when the Hebrew does",
+      "font_face" in view._settings, False)
+
+good = font_view("שלום", font_face="Courier New")
+font.check(good)
+check("a font that already has Hebrew is left alone",
+      (good._settings.get("font_face"), font.APPLIED in good._settings),
+      ("Courier New", False))
+
+named = font_view("שלום", rtl_hebrew_font="Miriam Fixed")
+font.check(named)
+check("a font named in the setting is used",
+      named._settings.get("font_face"), "Miriam Fixed")
+
+off = font_view("שלום", rtl_hebrew_font=False)
+font.check(off)
+check("false never changes the font", off._settings.get("font_face"),
+      "Consolas")
+
+view = font_view("שלום")
+font.check(view)
+view._settings["rtl_hebrew_font"] = False
+font.check(view)
+check("turning the setting off takes the font off",
+      "font_face" in view._settings, False)
+
+_sublime.load_settings = lambda name: {}
+font._families[:] = []
 
 print("\n%d checks, %d failed" % (_count[0], len(_failures)))
 for label, got, want in _failures:
