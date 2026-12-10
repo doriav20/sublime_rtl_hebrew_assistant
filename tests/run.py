@@ -1083,6 +1083,102 @@ direction.set_direction(mirror, "ltr")
 check("and left to right closes the pane", mirror.asked, ["rtl_split_close"])
 inplace._states.clear()
 
+# --------------------------------------------------------------------------
+# 10. where the split pane opens
+# --------------------------------------------------------------------------
+
+section("the split pane opens beside the file")
+
+
+class FakeWindow(object):
+    """Groups of views, with Sublime's habits: set_layout makes the group it
+    adds the active one, empty as it is, and new_file opens in the active
+    group."""
+
+    def __init__(self, *views):
+        self.groups = [list(views)]
+        self.active = 0
+        self.focused = views[-1] if views else None
+        for view in views:
+            view.window = lambda w=self: w
+
+    def num_groups(self):
+        return len(self.groups)
+
+    def set_layout(self, layout):
+        while len(self.groups) < len(layout["cells"]):
+            self.groups.append([])
+            self.active = len(self.groups) - 1
+            self.focused = None
+
+    def active_group(self):
+        return self.active
+
+    def focus_group(self, group):
+        self.active = group
+        self.focused = self.groups[group][-1] if self.groups[group] else None
+
+    def focus_view(self, view):
+        self.active = self.get_view_index(view)[0]
+        self.focused = view
+
+    def new_file(self):
+        view = FakeView("")
+        view.name = lambda: ""
+        view.set_name = lambda name: None
+        view.is_valid = lambda: True
+        _views_by_id[view.id()] = view
+        self.groups[self.active].append(view)
+        self.focused = view
+        return view
+
+    def get_view_index(self, view):
+        for group, views in enumerate(self.groups):
+            if view in views:
+                return group, views.index(view)
+        return -1, -1
+
+    def views_in_group(self, group):
+        return list(self.groups[group])
+
+    def set_view_index(self, view, group, index):
+        for views in self.groups:
+            if view in views:
+                views.remove(view)
+        self.groups[group].insert(index, view)
+
+
+# only where the views go is checked here, so the text is not copied over
+saved = (split._push_to_mirror, split._sync_caret_to_mirror,
+         split._refresh_name)
+split._push_to_mirror = lambda source, mirror: None
+split._sync_caret_to_mirror = lambda source, mirror: None
+split._refresh_name = lambda source, mirror: None
+
+source = FakeView("שלום עולם")
+window = FakeWindow(source)
+split.RtlSplitOpenCommand(source).run(None)
+mirror = split._mirror_of(source)
+check("the mirror opens in the second pane",
+      window.get_view_index(mirror)[0], 1)
+check("the file stays in the first", window.get_view_index(source)[0], 0)
+check("and keeps the focus", window.focused is source, True)
+
+# a file already in the right-hand pane gets its mirror on the left
+other = FakeView("hello")
+source = FakeView("שלום")
+window = FakeWindow(other)
+window.groups.append([source])
+source.window = lambda: window
+window.focus_view(source)
+split.RtlSplitOpenCommand(source).run(None)
+check("a file in the second pane gets its mirror in the first",
+      window.get_view_index(split._mirror_of(source))[0], 0)
+
+(split._push_to_mirror, split._sync_caret_to_mirror,
+ split._refresh_name) = saved
+split._mirrors.clear()
+
 print("\n%d checks, %d failed" % (_count[0], len(_failures)))
 for label, got, want in _failures:
     print("  FAILED %s: %r want %r" % (label, got, want))

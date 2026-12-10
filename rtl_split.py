@@ -429,10 +429,18 @@ class RtlSplitOpenCommand(sublime_plugin.TextCommand):
                     "rows": [0.0, 1.0],
                     "cells": [[0, 0, 1, 1], [1, 0, 2, 1]],
                 })
-            source_group = window.active_group()
-            window.focus_group(1 if source_group == 0 else 0)
+            # The source's group comes from the view itself, not from
+            # active_group(): set_layout makes the group it adds the active
+            # one, empty as it is, and reading it here opened the mirror in
+            # the source's own group and left the focus on an empty pane.
+            source_group = window.get_view_index(self.view)[0]
+            target = 1 if source_group == 0 else 0
+            window.focus_group(target)
             mirror = window.new_file()
-            window.focus_group(source_group)
+            if window.get_view_index(mirror)[0] != target:
+                window.set_view_index(
+                    mirror, target, len(window.views_in_group(target)))
+            window.focus_view(self.view)
 
             mirror.set_scratch(True)     # the source carries the dirty flag
             _refresh_name(self.view, mirror)
