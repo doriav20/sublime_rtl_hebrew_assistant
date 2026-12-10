@@ -733,9 +733,23 @@ check("every padded line ends at the same point",
                  for row, pad in pads(view))),
       [LayoutView.ORIGIN + 400 - 20])
 
-check("a file ending in a newline is aligned too",
+check("a file ending in a newline is aligned too, empty last line and all",
       pads(rendered_view("שלום עולם\n", rtl_align_right=True)),
-      [(0, 400 - 20 - 90 - 10)])
+      [(0, 400 - 20 - 90 - 10), (1, 400 - 20 - 10)])
+check("an empty line inside Hebrew keeps the caret on the right",
+      pads(rendered_view("שלום\n\nעולם", rtl_align_right=True))[1],
+      (1, 400 - 20 - 10))
+check("an empty line after English stays on the left",
+      [row for row, _ in pads(rendered_view("שלום\nhello\n",
+                                            rtl_align_right=True))], [0])
+
+# Ctrl+A puts the caret at the very end of the buffer. In a Hebrew file that
+# ends with a newline it is on the empty last line, so that line's padding is
+# what decides where the caret is drawn.
+view = rendered_view("שלום עולם\nמחיר 45₪\n", rtl_align_right=True)
+end_row = view.rowcol(view.size())[0]
+check("after select-all the caret's line is padded to the right edge",
+      dict(pads(view)).get(end_row), 400 - 20 - 10)
 
 check("off unless asked for", pads(rendered_view(doc)), [])
 

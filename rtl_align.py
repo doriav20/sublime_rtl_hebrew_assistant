@@ -152,7 +152,11 @@ def padding(view):
     result = []
     for index in _rows_to_align(view, rows):
         row = rows[index]
-        if not wanted[index] or row.empty():
+        # An empty line is padded too, when its paragraph reads right to
+        # left: it has nothing to show, but the caret on it -- after Ctrl+A,
+        # or after Enter -- belongs at the right edge with the text around
+        # it, not stranded at the left.
+        if not wanted[index]:
             continue
         start_x, start_y = view.text_to_layout(row.a)
         end_x, end_y = view.text_to_layout(row.b)
